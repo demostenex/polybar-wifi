@@ -32,7 +32,7 @@ class AdaptadorFake:
     def get_status(self) -> dict:
         return self._status
 
-    def listar_redes(self) -> list[dict]:
+    def listar_redes(self, rescan: bool = False) -> list[dict]:
         return self._redes
 
     def conectar(self, ssid: str, password: str = "") -> bool:

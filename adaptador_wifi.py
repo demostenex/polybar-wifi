@@ -99,10 +99,18 @@ class AdaptadorNmcli:
 
         return base
 
-    def listar_redes(self) -> list[dict]:
-        """Lista redes WiFi disponíveis, deduplicadas por SSID."""
+    def listar_redes(self, rescan: bool = False) -> list[dict]:
+        """Lista redes WiFi disponíveis, deduplicadas por SSID.
+
+        Por padrão usa dados em cache (rápido). Passe rescan=True para forçar
+        um novo scan (lento, ~12s), que exibirá todas as bandas disponíveis.
+        """
+        rescan_flag = "auto" if rescan else "no"
         raw = self._run(
-            ["nmcli", "-t", "-f", "in-use,ssid,bssid,signal,security", "dev", "wifi", "list"],
+            [
+                "nmcli", "-t", "-f", "in-use,ssid,bssid,signal,security",
+                "dev", "wifi", "list", "--rescan", rescan_flag,
+            ],
             timeout=30,
         )
         saved = set(self.get_saved_connections())

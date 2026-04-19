@@ -84,12 +84,12 @@ button.scan-btn { color: #fab387; }
 """
 
 
-def _run_wifi(mode: str, extra: list[str] | None = None) -> str:
+def _run_wifi(mode: str, extra: list[str] | None = None, timeout: int = 30) -> str:
     cmd = [sys.executable, WIFI_SCRIPT, "--mode", mode]
     if extra:
         cmd.extend(extra)
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return result.stdout.strip()
     except Exception:
         return ""
@@ -117,8 +117,11 @@ class JanelaWifi(Gtk.Window):
         self._apply_css()
         self._build()
         self._carregar_status()
-        self._carregar_redes()
         self._posicionar()
+
+        # Carrega redes em background para não travar a janela
+        self._set_status("Carregando redes…", "scanning")
+        threading.Thread(target=self._carregar_redes, daemon=True).start()
 
         self.connect("key-press-event", self._on_key)
         self.connect("focus-out-event", self._on_focus_out)
@@ -286,9 +289,14 @@ class JanelaWifi(Gtk.Window):
             self._lbl_ip.set_text("—")
             self._lbl_security.set_text("—")
 
-    def _carregar_redes(self) -> None:
-        raw = _run_wifi("list")
+    def _carregar_redes(self, rescan: bool = False) -> None:
+        """Carrega lista de redes. Pode ser chamado de thread background."""
+        extra = ["--rescan"] if rescan else None
+        raw = _run_wifi("list", extra=extra, timeout=35 if rescan else 10)
+        GLib.idle_add(self._atualizar_listbox, raw)
 
+    def _atualizar_listbox(self, raw: str) -> bool:
+        """Atualiza a listbox com os dados recebidos. Deve rodar na thread GTK."""
         for child in self._listbox.get_children():
             self._listbox.remove(child)
 
@@ -345,6 +353,11 @@ class JanelaWifi(Gtk.Window):
                 self._listbox.add(row)
 
         self._listbox.show_all()
+        self._set_status("Selecione uma rede")
+        self._scanning = False
+        self._btn_scan.set_label("🔍 Escanear")
+        self._btn_scan.set_sensitive(True)
+        return False  # GLib.idle_add não repete
 
     def _on_row_selected(self, _listbox: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if row is None:
@@ -407,29 +420,17 @@ class JanelaWifi(Gtk.Window):
         self._scanning = True
         self._btn_scan.set_label("🔍 Escaneando…")
         self._btn_scan.set_sensitive(False)
-        self._set_status("Escaneando redes…", "scanning")
+        self._set_status("Escaneando redes… (pode demorar ~15s)", "scanning")
 
         def _do():
-            import time
-            # Chama scan via subprocess e aguarda um pouco
-            try:
-                subprocess.run(
-                    [sys.executable, WIFI_SCRIPT, "--mode", "list"],
-                    capture_output=True, text=True, timeout=5
-                )
-            except Exception:
-                pass
-            time.sleep(2)
-            GLib.idle_add(self._after_scan)
+            # Força rescan via nmcli e recarrega lista com dados frescos
+            self._carregar_redes(rescan=True)
 
         threading.Thread(target=_do, daemon=True).start()
 
     def _after_scan(self) -> None:
-        self._scanning = False
-        self._btn_scan.set_label("🔍 Escanear")
-        self._btn_scan.set_sensitive(True)
-        self._set_status("Scan concluído. Lista atualizada.")
-        self._carregar_redes()
+        # Mantido por compatibilidade, mas o fluxo agora vai direto para _atualizar_listbox
+        pass
 
     def _after_action(self, msg: str) -> None:
         self._set_status(msg)

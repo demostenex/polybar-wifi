@@ -80,9 +80,9 @@ def saida_status(adaptador: AdaptadorWifiProtocol) -> str:
     return json.dumps(adaptador.get_status(), ensure_ascii=False)
 
 
-def saida_list(adaptador: AdaptadorWifiProtocol) -> str:
+def saida_list(adaptador: AdaptadorWifiProtocol, rescan: bool = False) -> str:
     """Retorna redes tab-separated."""
-    redes = adaptador.listar_redes()
+    redes = adaptador.listar_redes(rescan=rescan)
     linhas: list[str] = []
     for rede in redes:
         in_use = "*" if rede.get("in_use") else " "
@@ -104,11 +104,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Módulo WiFi para Polybar")
     parser.add_argument(
         "--mode",
-        choices=["module", "status", "list", "conectar", "desconectar"],
+        choices=["module", "status", "list", "scan", "conectar", "desconectar"],
         default="module",
     )
     parser.add_argument("--ssid", default="", help="SSID da rede alvo")
     parser.add_argument("--password", default="", help="Senha da rede")
+    parser.add_argument("--rescan", action="store_true", help="Força rescan antes de listar redes")
     args = parser.parse_args()
 
     try:
@@ -130,9 +131,13 @@ def main() -> int:
             return 0
 
         if args.mode == "list":
-            saida = saida_list(adaptador)
+            saida = saida_list(adaptador, rescan=args.rescan)
             if saida:
                 print(saida)
+            return 0
+
+        if args.mode == "scan":
+            adaptador.scan()
             return 0
 
         if args.mode == "conectar":
