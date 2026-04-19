@@ -100,52 +100,53 @@ class AdaptadorNmcli:
         return base
 
     def listar_redes(self, rescan: bool = False) -> list[dict]:
-        """Lista redes WiFi disponíveis, deduplicadas por SSID.
+        """Lista redes WiFi disponíveis por BSSID (mostra 2.4GHz e 5GHz separadamente).
 
         Por padrão usa dados em cache (rápido). Passe rescan=True para forçar
-        um novo scan (lento, ~12s), que exibirá todas as bandas disponíveis.
+        um novo scan (~15s) que garante todas as bandas visíveis.
         """
         rescan_flag = "auto" if rescan else "no"
         raw = self._run(
             [
-                "nmcli", "-t", "-f", "in-use,ssid,bssid,signal,security",
+                "nmcli", "-t", "-f", "in-use,ssid,bssid,signal,security,freq",
                 "dev", "wifi", "list", "--rescan", rescan_flag,
             ],
             timeout=30,
         )
         saved = set(self.get_saved_connections())
-        redes: dict[str, dict] = {}
+        redes: dict[str, dict] = {}  # chave = bssid
 
         for line in raw.splitlines():
-            # formato: in-use:ssid:bssid:signal:security
-            # bssid pode conter ':' escapados como '\:'
+            # formato: in-use:ssid:XX\:XX\:XX\:XX\:XX\:XX:signal:security:freq
+            # nmcli -t escapa ':' dentro de campos com '\:'
             parts = line.split(":")
-            if len(parts) < 5:
+            if len(parts) < 6:
                 continue
 
-            in_use_raw = parts[0].strip()
-            # nmcli usa '*' para indicar rede em uso
-            in_use = in_use_raw in ("*", "sim", "yes")
-
-            # ssid é parts[1], mas pode estar vazio
+            in_use = parts[0].strip() in ("*", "sim", "yes")
             ssid = parts[1].strip()
             if not ssid:
                 continue
 
-            # bssid pode ter ':' então pegar apenas as partes corretas
-            # formato: in-use:ssid:XX:XX:XX:XX:XX:XX:signal:security
-            # nmcli -t escapa ':' em campos como bssid com '\:'
-            # Vamos usar uma abordagem diferente: contar a partir do final
-            security = parts[-1].strip()
+            # freq é o último campo (ex: "2412 MHz" ou "5180 MHz")
+            freq_raw = parts[-1].strip()
+            # security é o penúltimo campo
+            security = parts[-2].strip()
             try:
-                signal = int(parts[-2].strip())
+                signal = int(parts[-3].strip())
             except (ValueError, IndexError):
                 signal = 0
 
-            # bssid são os 6 octetos entre ssid e signal
-            # parts[2] até parts[-3] formam o bssid
-            bssid_parts = parts[2:-2]
+            # bssid fica entre ssid e signal (pode ter ':' escapados)
+            bssid_parts = parts[2:-3]
             bssid = ":".join(bssid_parts)
+
+            # Determina banda a partir da frequência
+            try:
+                freq_mhz = int(freq_raw.split()[0])
+                band = "5GHz" if freq_mhz >= 4900 else "2.4GHz"
+            except (ValueError, IndexError):
+                band = ""
 
             entrada: dict = {
                 "ssid": ssid,
@@ -154,11 +155,12 @@ class AdaptadorNmcli:
                 "in_use": in_use,
                 "saved": ssid in saved,
                 "bssid": bssid,
+                "band": band,
             }
 
-            # Deduplicar por SSID mantendo maior sinal
-            if ssid not in redes or signal > redes[ssid]["signal"]:
-                redes[ssid] = entrada
+            # Deduplica por BSSID — preserva entradas de bandas diferentes
+            if bssid not in redes or signal > redes[bssid]["signal"]:
+                redes[bssid] = entrada
 
         return sorted(redes.values(), key=lambda x: x["signal"], reverse=True)
 

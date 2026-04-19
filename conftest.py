@@ -31,9 +31,9 @@ NMCLI_CON_SHOW_OUTPUT = (
 NMCLI_IP_OUTPUT = "IP4.ADDRESS[1]:192.168.1.100/24"
 
 NMCLI_WIFI_LIST_OUTPUT = (
-    "*:DEMOSTENES-5G:AA\\:BB\\:CC\\:DD\\:EE\\:FF:74:WPA1 WPA2\n"
-    " :DEMOSTENES-2.4G:11\\:22\\:33\\:44\\:55\\:66:64:WPA1 WPA2\n"
-    " :VIZINHO:AA\\:BB\\:CC\\:DD\\:EE\\:11:45:WPA2"
+    "*:DEMOSTENES-5G:AA\\:BB\\:CC\\:DD\\:EE\\:FF:74:WPA1 WPA2:5180 MHz\n"
+    " :DEMOSTENES-2.4G:11\\:22\\:33\\:44\\:55\\:66:64:WPA1 WPA2:2412 MHz\n"
+    " :VIZINHO:AA\\:BB\\:CC\\:DD\\:EE\\:11:45:WPA2:2437 MHz"
 )
 
 PROC_WIRELESS_OUTPUT = (
@@ -87,7 +87,7 @@ def adaptador_com_rede(mock_subprocess, mock_proc_wireless):
         "device,state,connection": NMCLI_DEV_STATUS_OUTPUT,
         "IP4.ADDRESS": NMCLI_IP_OUTPUT,
         "name,type": NMCLI_CON_SHOW_OUTPUT,
-        "in-use,ssid,bssid,signal,security": NMCLI_WIFI_LIST_OUTPUT,
+        "in-use,ssid,bssid,signal,security,freq": NMCLI_WIFI_LIST_OUTPUT,
     })
     from adaptador_wifi import AdaptadorNmcli
     return AdaptadorNmcli()
@@ -100,7 +100,7 @@ def adaptador_desconectado(mock_subprocess, mock_proc_wireless):
         "device,state,connection": NMCLI_DEV_STATUS_DESCONECTADO,
         "IP4.ADDRESS": "",
         "name,type": NMCLI_CON_SHOW_OUTPUT,
-        "in-use,ssid,bssid,signal,security": NMCLI_WIFI_LIST_OUTPUT,
+        "in-use,ssid,bssid,signal,security,freq": NMCLI_WIFI_LIST_OUTPUT,
     })
     from adaptador_wifi import AdaptadorNmcli
     return AdaptadorNmcli()

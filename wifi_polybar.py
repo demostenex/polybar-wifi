@@ -91,7 +91,8 @@ def saida_list(adaptador: AdaptadorWifiProtocol, rescan: bool = False) -> str:
         signal = rede.get("signal", 0)
         security = rede.get("security", "")
         bssid = rede.get("bssid", "")
-        linhas.append(f"{in_use}\t{saved}\t{ssid}\t{signal}\t{security}\t{bssid}")
+        band = rede.get("band", "")
+        linhas.append(f"{in_use}\t{saved}\t{ssid}\t{signal}\t{security}\t{bssid}\t{band}")
     return "\n".join(linhas)
 
 

@@ -102,11 +102,28 @@ class TestListarRedes:
         ssids = [r["ssid"] for r in redes]
         assert "" not in ssids
 
-    def test_deduplicar_por_ssid_maior_sinal(self, mock_subprocess):
+    def test_deduplicar_por_bssid_bssids_iguais(self, mock_subprocess):
+        """Mesmo BSSID aparecendo duas vezes → deduplica para 1 (maior sinal)."""
         mock_subprocess.call_map.update({
-            "in-use,ssid,bssid,signal,security": (
-                " :MESMA_REDE:AA:BB:CC:DD:EE:01:60:WPA2\n"
-                " :MESMA_REDE:AA:BB:CC:DD:EE:02:80:WPA2"
+            "in-use,ssid,bssid,signal,security,freq": (
+                " :MESMA_REDE:AA:BB:CC:DD:EE:01:60:WPA2:2412 MHz\n"
+                " :MESMA_REDE:AA:BB:CC:DD:EE:01:80:WPA2:2412 MHz"
+            ),
+            "name,type": "",
+        })
+        from adaptador_wifi import AdaptadorNmcli
+        adaptador = AdaptadorNmcli()
+        redes = adaptador.listar_redes()
+        mesmo_bssid = [r for r in redes if r["ssid"] == "MESMA_REDE"]
+        assert len(mesmo_bssid) == 1
+        assert mesmo_bssid[0]["signal"] == 80
+
+    def test_bssids_diferentes_mesmo_ssid_exibe_ambos(self, mock_subprocess):
+        """SSID igual em bandas diferentes (BSSIDs diferentes) → exibe ambas as entradas."""
+        mock_subprocess.call_map.update({
+            "in-use,ssid,bssid,signal,security,freq": (
+                " :MESMA_REDE:AA:BB:CC:DD:EE:01:60:WPA2:2412 MHz\n"
+                " :MESMA_REDE:AA:BB:CC:DD:EE:02:80:WPA2:5180 MHz"
             ),
             "name,type": "",
         })
@@ -114,8 +131,7 @@ class TestListarRedes:
         adaptador = AdaptadorNmcli()
         redes = adaptador.listar_redes()
         mesmo_ssid = [r for r in redes if r["ssid"] == "MESMA_REDE"]
-        assert len(mesmo_ssid) == 1
-        assert mesmo_ssid[0]["signal"] == 80
+        assert len(mesmo_ssid) == 2
 
     def test_rede_salva_marcada(self, adaptador_com_rede):
         redes = adaptador_com_rede.listar_redes()

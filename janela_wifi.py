@@ -311,6 +311,7 @@ class JanelaWifi(Gtk.Window):
                     "signal": int(parts[3].strip()) if parts[3].strip().isdigit() else 0,
                     "security": parts[4].strip(),
                     "bssid": parts[5].strip(),
+                    "band": parts[6].strip() if len(parts) > 6 else "",
                 })
 
         if not redes:
@@ -335,6 +336,11 @@ class JanelaWifi(Gtk.Window):
                 lbl_ssid = Gtk.Label(label=rede["ssid"])
                 lbl_ssid.set_xalign(0)
                 hbox.pack_start(lbl_ssid, True, True, 0)
+
+                if rede.get("band"):
+                    lbl_band = Gtk.Label(label=rede["band"])
+                    lbl_band.get_style_context().add_class("info-label")
+                    hbox.pack_start(lbl_band, False, False, 0)
 
                 lbl_signal = Gtk.Label(label=f"{rede['signal']}%")
                 lbl_signal.get_style_context().add_class("info-label")
